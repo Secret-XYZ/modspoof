@@ -38,6 +38,13 @@ public abstract class PacketDecoderMixin {
 			if (this.protocolInfo.flow() == PacketFlow.CLIENTBOUND) {
 				for (int i = before; i < out.size(); i++) {
 					if (out.get(i) instanceof Packet<?> packet) {
+						// The first NeoForge or Forge handshake packet switches the mod on.
+						if (packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom) {
+							String id = custom.payload().type().id().toString();
+							if (id.equals("neoforge:register") || id.equals("fml:hs")) {
+								Atm10SpoofClient.active = true;
+							}
+						}
 						if (protocol == ConnectionProtocol.CONFIGURATION && !(packet instanceof ClientboundKeepAlivePacket)) {
 							Atm10SpoofClient.noteConfigurationPacket();
 						}
@@ -49,7 +56,7 @@ public abstract class PacketDecoderMixin {
 			}
 		} catch (Exception e) {
 			ConnectionProtocol protocol = this.protocolInfo.id();
-			boolean ours = this.protocolInfo.flow() == PacketFlow.CLIENTBOUND
+			boolean ours = Atm10SpoofClient.active && this.protocolInfo.flow() == PacketFlow.CLIENTBOUND
 				&& (protocol == ConnectionProtocol.PLAY || protocol == ConnectionProtocol.CONFIGURATION);
 			if (!ours) {
 				throw e;

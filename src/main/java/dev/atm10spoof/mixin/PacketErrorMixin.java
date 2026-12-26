@@ -16,6 +16,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PacketErrorMixin {
 	@Inject(method = "onPacketError", at = @At("HEAD"), cancellable = true)
 	private void atm10spoof$dropBrokenPacket(Packet<?> packet, Exception exception, CallbackInfo ci) {
+		if (!Atm10SpoofClient.active) {
+			return;
+		}
 		Atm10SpoofClient.logDropped("handler", exception);
 		ci.cancel();
 	}

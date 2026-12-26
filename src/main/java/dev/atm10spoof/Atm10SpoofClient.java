@@ -11,6 +11,12 @@ public class Atm10SpoofClient implements ClientModInitializer {
 
 	private static final AtomicLong DROPPED = new AtomicLong();
 
+	/** True only while the current server has started a NeoForge or Forge handshake. */
+	public static volatile boolean active;
+
+	/** The user's own ViaFabricPlus version, saved while we override it. */
+	private static Object previousVersion;
+
 	/**
 	 * Set just before a forced configuration finish: the server's registry data usually references
 	 * modded registries this client doesn't have, so use the client's own registries instead.
@@ -37,17 +43,45 @@ public class Atm10SpoofClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		NeoHandshake.register();
 		dev.atm10spoof.handshake.FmlHandshake.register();
-		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(client -> forceViaFabricPlusVersion());
+		if (System.getProperty("atm10spoof.vfpVersion") != null) {
+			net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(
+				client -> forceViaFabricPlusVersion(System.getProperty("atm10spoof.vfpVersion")));
+		}
 		LOGGER.info("[ATM10 Spoof] Loaded");
 	}
 
+	/** Versions of the modded servers this mod can join. */
+	private static final java.util.regex.Pattern VERSION = java.util.regex.Pattern.compile("\\d+\\.\\d+(\\.\\d+)*");
+
 	/**
-	 * Quick-connect doesn't always run ViaFabricPlus's version picker, so the client would speak
-	 * the native protocol and the 1.21.1 server rejects it. Set the target version explicitly.
-	 * ViaFabricPlus is optional, so this is all reflective.
+	 * Returns the modded-server version named by the server's ping ("1.21.1", "26.1.x", "1.7.10"),
+	 * or null if this mod has no business changing ViaFabricPlus for that server.
 	 */
-	private static void forceViaFabricPlusVersion() {
-		forceViaFabricPlusVersion(System.getProperty("atm10spoof.vfpVersion", "1.21.1"));
+	public static String managedVersion(String advertised) {
+		java.util.regex.Matcher m = VERSION.matcher(advertised);
+		while (m.find()) {
+			String v = m.group();
+			if (v.equals("1.21.1") || v.equals("26.1") || v.startsWith("26.1.") || v.equals("1.7.10")) {
+				return v;
+			}
+		}
+		return null;
+	}
+
+	/** Puts the user's own ViaFabricPlus version back after a modded server. */
+	public static void restoreViaFabricPlusVersion() {
+		if (previousVersion == null) {
+			return;
+		}
+		try {
+			Class<?> vfp = Class.forName("com.viaversion.viafabricplus.ViaFabricPlus");
+			Object api = vfp.getMethod("api").invoke(null);
+			Class<?> protocolVersion = Class.forName("com.viaversion.viaversion.api.protocol.version.ProtocolVersion");
+			api.getClass().getMethod("setTargetVersion", protocolVersion).invoke(api, previousVersion);
+			previousVersion = null;
+		} catch (Throwable t) {
+			LOGGER.warn("[ATM10 Spoof] Couldn't restore the ViaFabricPlus version", t);
+		}
 	}
 
 	public static void forceViaFabricPlusVersion(String wanted) {
@@ -57,6 +91,12 @@ public class Atm10SpoofClient implements ClientModInitializer {
 			Object api = vfp.getMethod("api").invoke(null);
 			Class<?> protocolVersion = Class.forName("com.viaversion.viaversion.api.protocol.version.ProtocolVersion");
 			Object version = protocolVersion.getMethod("getClosest", String.class).invoke(null, wanted);
+			if (version == null) {
+				return; // passing null to ViaFabricPlus crashes the game
+			}
+			if (previousVersion == null) {
+				previousVersion = api.getClass().getMethod("getTargetVersion").invoke(api);
+			}
 			api.getClass().getMethod("setTargetVersion", protocolVersion).invoke(api, version);
 			LOGGER.info("[ATM10 Spoof] ViaFabricPlus target version set to {}", wanted);
 		} catch (ClassNotFoundException e) {

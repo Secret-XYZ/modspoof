@@ -27,6 +27,10 @@ public abstract class RegistryDataCollectorMixin {
 		Map<ResourceKey<? extends Registry<?>>, TagNetworkSerialization.NetworkPayload> tags,
 		Operation<Void> original
 	) {
+		if (!Atm10SpoofClient.active) {
+			original.call(tags);
+			return;
+		}
 		Map<ResourceKey<? extends Registry<?>>, TagNetworkSerialization.NetworkPayload> known = new HashMap<>(tags.size());
 		tags.forEach((key, payload) -> {
 			if (atm10spoof$isKnownRegistry(key)) {

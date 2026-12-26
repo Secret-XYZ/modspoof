@@ -22,14 +22,17 @@ public abstract class ConnectScreenMixin {
 	@Inject(method = "startConnecting", at = @At("HEAD"))
 	private static void atm10spoof$chooseTarget(Screen parent, Minecraft minecraft, ServerAddress address,
 			ServerData data, boolean quickPlay, TransferState transferState, CallbackInfo ci) {
+		Atm10SpoofClient.active = false;
 		if (System.getProperty("atm10spoof.vfpVersion") != null) {
 			return;
 		}
 		if (data == null || data.version == null) {
+			Atm10SpoofClient.restoreViaFabricPlusVersion();
 			return;
 		}
-		String version = data.version.getString();
-		if (version == null || version.isBlank()) {
+		String version = Atm10SpoofClient.managedVersion(data.version.getString());
+		if (version == null) {
+			Atm10SpoofClient.restoreViaFabricPlusVersion();
 			return;
 		}
 		Atm10SpoofClient.LOGGER.info("[ATM10 Spoof] Server advertises {}; selecting ViaFabricPlus target", version);

@@ -32,6 +32,9 @@ public abstract class PendingRegistrationMixin {
 		Decoder<Object> decoder, RegistryOps<Tag> ops, ResourceKey<Object> key, Tag contents, Operation<Either<Object, Exception>> original
 	) {
 		Either<Object, Exception> result = original.call(decoder, ops, key, contents);
+		if (!Atm10SpoofClient.active) {
+			return result;
+		}
 		if (result.left().isPresent()) {
 			atm10spoof$lastGood.put(key.registry(), contents);
 			return result;

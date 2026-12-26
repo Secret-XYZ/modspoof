@@ -66,7 +66,7 @@ public abstract class ConnectionMixin {
 
 	@Inject(method = "exceptionCaught", at = @At("HEAD"), cancellable = true)
 	private void atm10spoof$ignoreDecodeErrors(ChannelHandlerContext ctx, Throwable cause, CallbackInfo ci) {
-		if (cause instanceof SkipPacketException || !(cause instanceof DecoderException)) {
+		if (!Atm10SpoofClient.active || cause instanceof SkipPacketException || !(cause instanceof DecoderException)) {
 			return; // vanilla already skips SkipPacketException; anything else (timeouts, etc.) stays fatal
 		}
 		if (this.getReceiving() != PacketFlow.CLIENTBOUND) {

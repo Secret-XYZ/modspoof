@@ -36,7 +36,7 @@ public abstract class CommonRegisterMixin {
 
 	@WrapMethod(method = "createPacket", remap = false)
 	private Packet<?> atm10spoof$expandCommonRegister(CustomPacketPayload payload, Operation<Packet<?>> original) {
-		if (payload instanceof CommonRegisterPayload register && CommonRegisterPayload.PLAY_PROTOCOL.equals(register.protocol())) {
+		if (Atm10SpoofClient.active && payload instanceof CommonRegisterPayload register && CommonRegisterPayload.PLAY_PROTOCOL.equals(register.protocol())) {
 			Set<Identifier> combined = new HashSet<>(SERVER_COMMON_CHANNELS);
 			combined.addAll(register.channels());
 			Set<Identifier> channels = NeoHandshake.expandChannels(combined);
